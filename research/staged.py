@@ -7,10 +7,13 @@ from datetime import datetime, timedelta
 import json
 import math
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from statistics import fmean
 
 from .backtest import stamp
 from .global_macro import dashboard
+from .margin import margin_dashboard
+from .governance import governance_context
 from .sector_financials import sector_financials
 from .sectors import BY_KEY as SECTOR_PROFILES, SECTORS, screen_sectors
 
@@ -75,6 +78,9 @@ class Observation:
 class Screen:
     def __init__(self, payload):
         self.market = label(payload["market"], "market")
+        self.sector_chart = payload.get("chart_rule") == "sector_relative"
+        if payload.get("chart_rule") not in (None, "alignment", "sector_relative"):
+            raise ValueError("Unknown chart_rule")
         self.cutoff = stamp(payload["cutoff"])
         self.global_macro = dashboard(payload["global_macro"], self.cutoff) if "global_macro" in payload else None
         self.sessions = [stamp(x) for x in payload["regular_closes"]]
@@ -82,6 +88,7 @@ class Screen:
             raise ValueError("regular_closes must be a nonempty strictly increasing exchange calendar")
         self.completed = [s for s in self.sessions if s <= self.cutoff]
         self.calendar = set(self.sessions)
+        self.margin = margin_dashboard(payload["domestic_margin"], self.cutoff, self.completed) if "domestic_margin" in payload else None
         if not self.completed:
             raise ValueError("No completed regular session at cutoff")
         self.sector_report = (screen_sectors(payload["industry_observations"], self.cutoff,
@@ -108,6 +115,10 @@ class Screen:
                 self.candidate_profiles[sym] = profile
         if not self.universe:
             raise ValueError("Provide at least one equity")
+        events=payload.get("governance",{})
+        if set(events)-set(self.universe):
+            raise ValueError("Governance data must belong to the candidate universe")
+        self.governance={sym:governance_context(rows,self.cutoff) for sym,rows in events.items()}
         self.observations = {}
         duplicates = set()
         for row in payload["evidence"]:
@@ -190,7 +201,42 @@ class Screen:
                       missing=p["missing"], gate_evidence=list(p["gate_evidence"].values()),
                       relative_strength=relative.audit() if relative is not None else None)
 
+    def relative_chart(self, symbol):
+        # Friday is not assumed when the supplied exchange calendar shows a holiday.
+        local = [s.astimezone(ZoneInfo("Asia/Seoul")) for s in self.sessions]
+        weeks = {}
+        for i, s in enumerate(local):
+            follows = (i+1 < len(local) and local[i+1].date().isocalendar()[:2]
+                       != s.date().isocalendar()[:2])
+            if (follows or s.weekday()==4) and self.sessions[i] <= self.cutoff:
+                weeks[s.date().isocalendar()[:2]] = self.sessions[i]
+        weekly=list(weeks.values())[-6:]
+        daily=self.completed[-22:]
+        def prices(sym, dates):
+            obs=[self.bars.get((sym,day)) for day in dates]
+            return [x[0] for x in obs] if all(x and x[1]<=self.cutoff for x in obs) else None
+        peers=[k for k,v in self.universe.items() if v==self.universe[symbol]]
+        panels=[prices(k,daily) for k in peers]
+        if len(daily)<22 or len(weekly)<6 or len(peers)<2 or any(x is None for x in panels):
+            return result("unknown",["need_visible_sector_basket_and_completed_weeks"])
+        weekly_prices=prices(symbol,weekly)
+        if weekly_prices is None:
+            return result("unknown",["missing_completed_week_close"])
+        from statistics import median
+        returns=[x[-1]/x[-21]-1 for x in panels]
+        data=panels[peers.index(symbol)]
+        edge=returns[peers.index(symbol)]-median(returns)
+        avg=fmean(weekly_prices[-5:])
+        tests={"above_sector_median":edge>0,
+               "three_closes_at_or_above_sma20":all(data[i]>=fmean(data[i-19:i+1]) for i in range(19,22)),
+               "completed_week_above_nonfalling_sma5":weekly_prices[-1]>=avg>=fmean(weekly_prices[:-1])}
+        return result("pass" if all(tests.values()) else "hold",
+                      [k for k,v in tests.items() if not v] or ["chart_pass_requires_company_review"],
+                      checks=tests,relative_return_pct=edge*100,close=data[-1],sma5w=avg)
+
     def chart(self, symbol):
+        if self.sector_chart:
+            return self.relative_chart(symbol)
         dates = self.completed[-21:]
         bars = [self.bars.get((symbol, session)) for session in dates]
         missing = [s.isoformat() for s, b in zip(dates, bars) if b is None or b[1] > self.cutoff]
@@ -242,14 +288,14 @@ class Screen:
             first = next((k for k, v in gates.items() if v["status"] != "pass"), None)
             candidates.append({"symbol": sym, "sector": sector, "stages": gates,
                                "status": "review" if first is None else "not_eligible",
-                               "first_blocker": first,
+                               "first_blocker": first, "governance_context":self.governance.get(sym,[]),
                                "illustrative_max_weight": .5 * gates["macro"]["exposure_factor"]
                                if first is None else None})
         return {"schema_version": 3, "mode": "research_only", "market": self.market,
                 "cutoff": self.cutoff.isoformat(), "evaluated_close_at": self.completed[-1].isoformat(),
                 "macro_stress_limits": MACRO_LIMITS, "max_age_calendar_days": AGES,
                 "candidates": candidates, "global_macro": self.global_macro,
-                "industry_report": self.sector_report,
+                "domestic_margin": self.margin, "industry_report": self.sector_report,
                 "sector_financial_report": self.sector_financial_report}
 
 

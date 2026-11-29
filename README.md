@@ -1,6 +1,6 @@
 # Market bottom event study
 
-**v0.1.0 연구 문서:** [리서치 기준서](docs/research-methodology.md) · [데이터·검증 가이드](docs/data-and-validation.md) · [변경 기록](CHANGELOG.md)
+**v0.1.0 연구 문서:** [리서치 기준서](docs/research-methodology.md) · [데이터·검증 가이드](docs/data-and-validation.md) · [변경 기록](CHANGELOG.md) · [주가 내재 기대·할인율 민감도](docs/valuation-pie.md)
 
 A dependency-free Python 3.10+ MVP for reviewing historical KRX bottom candidates, not forecasting a live bottom or sending orders. The supplied prices and evidence are **synthetic**, not backtest evidence.
 
@@ -48,3 +48,7 @@ The previous operational direction-model research archive is **not integrated**.
 - `examples/`, `tests/`: synthetic fixture and reproducibility checks.
 
 This MVP reports all tracked statuses, including expiry, invalidation and censoring. Choose thresholds/measurement windows before real evaluation, compare both successes and failures on point-in-time data, and avoid inferring probability, causation, or tradability from a small event sample. Use an independently verified calendar and source timestamps; the engine does not fetch data or verify source claims.
+
+## 통합 1–5차 리서치
+
+[통합 실행과 입력 규격](docs/dashboard-research.md) · `python -m research.report --input snapshot.json --output report.json`
