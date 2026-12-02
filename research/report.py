@@ -6,6 +6,7 @@ from pathlib import Path
 from .staged import Screen
 from .paper import replay
 from .breakout import study
+from .tactical import evaluate, check_entry_window
 
 LABELS = ("rates","fx","volatility","credit")
 
@@ -51,11 +52,21 @@ def build(payload):
         # Validated rules are supplied from their separate preregistration.
         paper.append({"case_id":case["case_id"],"alternative":case["alternative"],
                       **replay(case["sessions"],case["bars"],case["ticket"],case["cutoff"])})
-    return {"schema_version":1,"mode":"research_only","cutoff":staged["cutoff"],
+    result = {"schema_version":1,"mode":"research_only","cutoff":staged["cutoff"],
             "stages":staged,"macro_lights":risk_lights(staged["global_macro"]),
             "core":{"status":core_context(payload.get("core",{}))},
             "paper_cases":paper,
             "breakout":study(payload["breakout"]) if "breakout" in payload else None}
+    if "tactical" in payload:
+        result["core"]["tactical"] = evaluate(
+            payload["tactical"], staged["cutoff"], staged["evaluated_close_at"])
+    if "entry_window_checks" in payload:
+        result["entry_window_checks"] = [
+            {"case_id": item["case_id"], **check_entry_window(
+                item["sessions"], item["first_confirmation"], item["entry_end"])}
+            for item in payload["entry_window_checks"]
+        ]
+    return result
 
 
 def main():
