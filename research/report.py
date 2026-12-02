@@ -6,7 +6,7 @@ from pathlib import Path
 from .staged import Screen
 from .paper import replay
 from .breakout import study
-from .tactical import evaluate, check_entry_window
+from .tactical import RULE_VERSION, evaluate, check_entry_window
 
 LABELS = ("rates","fx","volatility","credit")
 
@@ -52,7 +52,7 @@ def build(payload):
         # Validated rules are supplied from their separate preregistration.
         paper.append({"case_id":case["case_id"],"alternative":case["alternative"],
                       **replay(case["sessions"],case["bars"],case["ticket"],case["cutoff"])})
-    result = {"schema_version":1,"mode":"research_only","cutoff":staged["cutoff"],
+    result = {"schema_version":1,"research_version":RULE_VERSION,"mode":"research_only","cutoff":staged["cutoff"],
             "stages":staged,"macro_lights":risk_lights(staged["global_macro"]),
             "core":{"status":core_context(payload.get("core",{}))},
             "paper_cases":paper,

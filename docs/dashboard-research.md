@@ -1,4 +1,4 @@
-# 1–5차 통합 리서치 코드 (v0.2.0)
+# 1–5차 통합 리서치 코드 (v0.3.0)
 
 이 브랜치는 분석 규칙과 검증을 다루며, 라이브 시세/계좌/DB, 실거래와 개인 리포트는 저장하지 않는다. 모든 실행은 출처를 적은 시점 고정 입력에서 시작한다.
 
@@ -14,7 +14,7 @@
 
 `python -m research.report --input snapshot.json --output report.json`
 
-통합 입력의 `research` 객체는 `examples/staged-research.json`과 같은 형태다. 선택 항목으로 `core`(가격자격/비용, 지수구조, 종목외인), `registered_paper`(case_id, alternative, sessions, bars, ticket, cutoff), `breakout`(아래)을 넣는다. 결과는 재사용 JSON으로 원자 교체하며 앱 출시나 주문을 뜻하지 않는다. 본진은 신호가 엇갈리면 대기. 선택형 `tactical`과 `entry_window_checks`는 [v0.2.0 전술 판단](tactical-strategy.md)을 참고한다. 케이스별 1억과 비용 각 0.15%는 가정, 수량은 정수 내림이며 A/B의 금액을 합산하지 않는다. 범용 장부는 날짜로 확정된 진입 신호, 선택적 종가 청산 신호(exit_close_signals), 최대 보유 거래일(max_holding_sessions)과 기한 청산을 처리한다. 개별 종목의 신호·무효화 조건은 공급자가 사전등록 규칙으로 계산해야 한다.
+통합 입력의 `research` 객체는 `examples/staged-research.json`과 같은 형태다. 선택 항목으로 `core`(가격자격/비용, 지수구조, 종목외인), `registered_paper`(case_id, alternative, sessions, bars, ticket, cutoff), `breakout`(아래)을 넣는다. 결과는 재사용 JSON으로 원자 교체하며 앱 출시나 주문을 뜻하지 않는다. 본진은 신호가 엇갈리면 대기. 선택형 `tactical`과 `entry_window_checks`는 [v0.3.0 전술 판단](tactical-strategy.md)을 참고한다. 케이스별 1억과 비용 각 0.15%는 가정, 수량은 정수 내림이며 A/B의 금액을 합산하지 않는다. 범용 장부는 날짜로 확정된 진입 신호, 선택적 종가 청산 신호(exit_close_signals), 최대 보유 거래일(max_holding_sessions)과 기한 청산을 처리한다. 개별 종목의 신호·무효화 조건은 공급자가 사전등록 규칙으로 계산해야 한다.
 
 신용융자 입력은 `research.domestic_margin.observations`: 각 행에 market(KOSPI/KOSDAQ), day(시장 기준일), available_at(시간대 포함), balance_krw, source, precision(선택; reported/rounded 등)을 넣는다. 5·20거래일 전 정확한 위치의 동일 출처·정밀도 값이 없는 경우 변화는 null. 신용잔고만으로 반대매매나 저점을 확정하지 않는다.
 

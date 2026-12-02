@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
-RULE_VERSION = "0.2.0"
+RULE_VERSION = "0.3.0"
 
 
 def number(value):
